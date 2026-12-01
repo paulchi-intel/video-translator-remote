@@ -73,6 +73,7 @@ git clone https://github.com/paulchi-intel/video-translator-remote.git
 3. **Load unpacked** → select this folder
 4. Click the **Video Translator Remote** icon to open the side panel
 5. On first run the ⚙ panel opens — enter the **server address** only (e.g. `10.225.64.11`). The four ports default to ASR 17495, LLM 17496, TTS 17494, video 17497 and can be changed there. Chrome asks permission for those addresses; they are stored only in your browser (`chrome.storage`), never in this repository
+   - If your LLM server needs an API key (for example a Strata/vLLM endpoint), fill the **API key** box in the same ⚙ panel and set the LLM port (e.g. `8080`). The key is sent as `Authorization: Bearer <key>` to the LLM service only, and stored only in your browser
 6. Wait for the four dots to turn green, then follow the numbered steps
 
 ---

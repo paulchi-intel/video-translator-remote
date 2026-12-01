@@ -718,6 +718,19 @@
     .port-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 0 12px 8px; }
     .port-grid label { display: flex; flex-direction: column; gap: 2px; font-size: 10px; font-weight: 600; color: #475569; }
     .port-grid input { width: 100%; min-width: 0; padding: 4px 6px; }
+    .port-cell { display: flex; flex-direction: column; gap: 2px; }
+    .port-head { display: flex; align-items: center; justify-content: flex-start; gap: 4px; font-size: 10px; font-weight: 600; color: #475569; }
+    .port-head label { font-size: 10px; font-weight: 600; color: #475569; }
+    .port-cell input { width: 100%; min-width: 0; padding: 4px 6px; }
+    .key-toggle { width: 18px; height: 18px; padding: 2px; border: none; border-radius: 5px; background: none; color: #94a3b8; cursor: pointer; line-height: 0; }
+    .key-toggle svg { width: 100%; height: 100%; display: block; }
+    .key-toggle:hover { color: #6d28d9; background: #f5f3ff; }
+    .key-toggle[aria-expanded="true"] { color: #6d28d9; background: #ede9fe; }
+    .key-toggle.has-key { color: #059669; }
+    .key-toggle.has-key[aria-expanded="true"] { background: #d1fae5; }
+    .server-pop .key-row { flex-direction: column; align-items: stretch; gap: 3px; padding-top: 0; }
+    .server-pop .key-row label { white-space: normal; }
+    .server-pop .key-row[hidden] { display: none; }
     .svc-dots { display: inline-flex; gap: 3px; margin-left: 4px; }
     .svc-dots i { width: 6px; height: 6px; border-radius: 50%; background: #cbd5e1; }
     .svc-dots i.on { background: #10b981; }
@@ -807,6 +820,18 @@
     .result-actions button.primary { background: #6d28d9; color: #fff; border-color: #6d28d9; }
     .result-actions button.primary:hover { background: #5b21b6; }
 
+    .timing-box { border: 1px solid #e5e7eb; border-radius: 8px; padding: 8px 10px; background: #fafafa; font-size: 11px; color: #374151; }
+    .timing-box[hidden] { display: none; }
+    .timing-title { font-weight: 700; color: #5b21b6; margin-bottom: 4px; }
+    .timing-box table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    .timing-box th { text-align: left; font-weight: 600; color: #6b7280; padding: 2px 0; border-bottom: 1px solid #e5e7eb; }
+    .timing-box td { padding: 2px 0; }
+    .timing-box th:nth-child(n+2), .timing-box td:nth-child(n+2) { text-align: right; }
+    .timing-box tfoot td { font-weight: 700; border-top: 1px solid #e5e7eb; }
+    .timing-box tfoot tr + tr td { border-top: none; font-weight: 600; color: #6b7280; }
+    .timing-sub { color: #9ca3af; font-weight: 400; margin-left: 4px; }
+    .timing-note { margin-top: 4px; color: #9ca3af; font-size: 10px; line-height: 1.4; }
+
     /* history cards */
     .task-sub { font-size: 11px; color: #6b7280; display: flex; gap: 8px; flex-wrap: wrap; }
     .task-sub b { color: #374151; font-weight: 600; }
@@ -877,10 +902,22 @@
         <input type="text" id="hostInput" spellcheck="false" placeholder="<server-ip>">
       </div>
       <div class="port-grid">
+        <div class="port-cell">
+          <span class="port-head">
+            <label for="portLlm" data-i18n="svc-llm">翻譯</label>
+            <button type="button" class="key-toggle" id="keyToggle" aria-expanded="false" data-i18n-title="apikey-toggle" title="API key">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg>
+            </button>
+          </span>
+          <input type="text" id="portLlm" inputmode="numeric" spellcheck="false">
+        </div>
         <label><span data-i18n="svc-asr">辨識</span><input type="text" id="portAsr" inputmode="numeric" spellcheck="false"></label>
-        <label><span data-i18n="svc-llm">翻譯</span><input type="text" id="portLlm" inputmode="numeric" spellcheck="false"></label>
         <label><span data-i18n="svc-tts">配音</span><input type="text" id="portTts" inputmode="numeric" spellcheck="false"></label>
         <label><span data-i18n="svc-vt">影片</span><input type="text" id="portVt" inputmode="numeric" spellcheck="false"></label>
+      </div>
+      <div class="lang-row key-row" id="keyRow" hidden>
+        <label for="apiKeyInput" data-i18n="label-apikey">API key（選填，給 LLM 用）</label>
+        <input type="password" id="apiKeyInput" spellcheck="false" autocomplete="off" data-i18n-placeholder="apikey-placeholder" placeholder="">
       </div>
     </div>
   </div>
@@ -1094,6 +1131,7 @@
           <video id="resultVideo" controls preload="metadata"></video>
           <audio id="resultAudio" controls hidden></audio>
           <div class="result-actions" id="resultActions"></div>
+          <div class="timing-box" id="timingBox" hidden></div>
         </div>
       </div></div></div>
     </section>

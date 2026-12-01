@@ -102,6 +102,10 @@ const TRANSLATIONS = {
     'ready-render': 'Ready — press “Build video”.',
     'm-video': 'a video', 'm-asr': 'transcription', 'm-translate': 'translation', 'm-dub': 'dubbing',
     'm-ref': 'a reference voice', 'm-reftext': 'reference text',
+    'svc-llm-key': 'LLM key', 'm-llm-key': 'the LLM API key', 'label-apikey': 'API key (optional, for the LLM)', 'apikey-placeholder': 'Only if the LLM server asks for one; stored only in this browser',
+    'err-llm-key': 'The LLM server rejected the request: the API key is missing or wrong. Set it in the ⚙ settings.',
+    'apikey-toggle': 'Set the LLM API key',
+    'timing-title': 'Run time', 'timing-service': 'Service', 'timing-calls': 'Calls', 'timing-time': 'Time', 'timing-total': 'Total service time', 'timing-wall': 'Actual elapsed (excluding pauses)', 'timing-model': 'model {t}', 'timing-note': 'Service time includes network transfer; actual elapsed also counts the gaps between calls.',
     'm-svc-vt': 'video service', 'm-svc-asr': 'ASR service', 'm-svc-llm': 'LLM service', 'm-svc-tts': 'TTS service',
     'p-upload': 'Uploading {pct}%', 'p-prepare': 'Extracting audio and cutting sentences…',
     'p-asr': 'Transcribing {n}/{total}', 'p-clean': 'Correcting {n}/{total}', 'p-translate': 'Translating {n}/{total}',
@@ -181,6 +185,10 @@ const TRANSLATIONS = {
     'ready-render': '都準備好了，按「合成影片」。',
     'm-video': '影片', 'm-asr': '完成語音辨識', 'm-translate': '完成翻譯', 'm-dub': '完成配音',
     'm-ref': '參考聲音', 'm-reftext': '參考文字',
+    'svc-llm-key': 'LLM 金鑰', 'm-llm-key': 'LLM 的 API key', 'label-apikey': 'API key（選填，給 LLM 用）', 'apikey-placeholder': 'LLM 伺服器需要金鑰時才填，只存在這個瀏覽器裡',
+    'err-llm-key': 'LLM 伺服器拒絕了請求：API key 缺少或不正確。請到 ⚙ 設定填入。',
+    'apikey-toggle': '設定 LLM 的 API key',
+    'timing-title': '執行時間', 'timing-service': '服務', 'timing-calls': '次數', 'timing-time': '時間', 'timing-total': '服務時間合計', 'timing-wall': '實際花費（不含暫停）', 'timing-model': '模型 {t}', 'timing-note': '服務時間含網路傳輸；實際花費還包含呼叫之間的空檔。',
     'm-svc-vt': '影片服務', 'm-svc-asr': '辨識服務', 'm-svc-llm': '翻譯服務', 'm-svc-tts': '配音服務',
     'p-upload': '上傳中 {pct}%', 'p-prepare': '抽出音訊並切句中…',
     'p-asr': '辨識 {n}/{total}', 'p-clean': '校正 {n}/{total}', 'p-translate': '翻譯 {n}/{total}',
@@ -260,6 +268,10 @@ const TRANSLATIONS = {
     'ready-render': '都准备好了，点“合成视频”。',
     'm-video': '视频', 'm-asr': '完成语音识别', 'm-translate': '完成翻译', 'm-dub': '完成配音',
     'm-ref': '参考声音', 'm-reftext': '参考文字',
+    'svc-llm-key': 'LLM 密钥', 'm-llm-key': 'LLM 的 API key', 'label-apikey': 'API key（选填，给 LLM 用）', 'apikey-placeholder': 'LLM 服务器需要密钥时才填，只保存在这个浏览器里',
+    'err-llm-key': 'LLM 服务器拒绝了请求：API key 缺失或不正确。请到 ⚙ 设置填入。',
+    'apikey-toggle': '设置 LLM 的 API key',
+    'timing-title': '运行时间', 'timing-service': '服务', 'timing-calls': '次数', 'timing-time': '时间', 'timing-total': '服务时间合计', 'timing-wall': '实际花费（不含暂停）', 'timing-model': '模型 {t}', 'timing-note': '服务时间含网络传输；实际花费还包含调用之间的空档。',
     'm-svc-vt': '视频服务', 'm-svc-asr': '识别服务', 'm-svc-llm': '翻译服务', 'm-svc-tts': '配音服务',
     'p-upload': '上传中 {pct}%', 'p-prepare': '提取音频并切句中…',
     'p-asr': '识别 {n}/{total}', 'p-clean': '校正 {n}/{total}', 'p-translate': '翻译 {n}/{total}',
@@ -291,6 +303,8 @@ let currentLang = 'zh-TW';
 let panelMode   = 'sidepanel';  // 'sidepanel' | 'popup'
 let host        = '';           // B70 address, entered by the user; never hard-coded
 let ports       = { ...DEFAULT_PORTS };
+let apiKey      = '';    // optional Bearer key for the LLM service; stored only in chrome.storage.local
+let llmAuthFailed = false;
 let svc         = { asr: false, llm: false, tts: false, vt: false };
 let svcLoading  = { asr: false, tts: false };
 let pollTimer   = null;
@@ -307,7 +321,7 @@ const userToggled = {};   // step index → collapsed (manual override until the
 const $ = (id) => document.getElementById(id);
 const statusBar = $('statusBar'), statusDot = $('statusDot'), statusText = $('statusText'), svcDots = $('svcDots');
 const startBackendBtn = $('startBackendBtn'), serverGearBtn = $('serverGearBtn'), serverPop = $('serverPop');
-const hostInput = $('hostInput');
+const hostInput = $('hostInput'), apiKeyInput = $('apiKeyInput'), keyRow = $('keyRow'), keyToggle = $('keyToggle');
 const portInputs = { asr: $('portAsr'), llm: $('portLlm'), tts: $('portTts'), vt: $('portVt') };
 const langSelect = $('langSelect'), panelModeBtn = $('panelModeBtn');
 const tabSetup = $('tabSetup'), tabQueue = $('tabQueue'), queueBadge = $('queueBadge');
@@ -392,20 +406,26 @@ function newProject() {
     srcLang: srcLangSelect.value || 'auto', tgtLang: tgtLangSelect.value || 'en',
     segments: [], asrDone: false, translated: false, dubbed: false, rendered: false, outputs: [],
     refMode: 'segment', refSegIdx: null, refTextSeg: '', refTextUp: '', refAudio: null,
-    glossary: '', pause: true, optClean: true, burn: true, origVol: '0', speed: '1.5', elapsedMs: 0, error: null,
+    timing: {}, glossary: '', pause: true, optClean: true, burn: true, origVol: '0', speed: '1.5', elapsedMs: 0, error: null,
   };
 }
 
 // ── Service URLs ─────────────────────────────────────────────────────────────
 const svcUrl = (name) => `http://${host}:${ports[name]}`;
 const llmBase = () => `${svcUrl('llm')}/v1`;
+const llmHeaders = (extra = {}) => (apiKey ? { ...extra, Authorization: `Bearer ${apiKey}` } : extra);
 const vtUrl = (path) => `${svcUrl('vt')}${path}`;
 
 async function jfetch(url, opts = {}) {
   const res = await fetch(url, opts);
   let data = null;
   try { data = await res.json(); } catch (_) { /* not JSON */ }
-  if (!res.ok) throw new Error(data?.error || data?.detail || `HTTP ${res.status}`);
+  if (!res.ok) {
+    const e = data?.error ?? data?.detail;
+    const err = new Error((typeof e === 'string' ? e : e?.message) || `HTTP ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
   return data;
 }
 async function vtJson(method, path, body, signal) {
@@ -429,6 +449,59 @@ function jobGone() {
   saveState();
 }
 
+
+// ── Timing: how long each microservice worked, per step ──────────────────────
+// project.timing = { s2: { vt: {ms, calls}, asr: {ms, calls, model} }, s3: { llm }, s4: { tts, vt }, s5: { vt } }
+// (client-observed time, so it includes network transfer; asr.model is the server's own compute time)
+let activeStep = null;
+
+function timingEntry(stepNo, service) {
+  const p = project;
+  p.timing = p.timing || {};
+  const step = (p.timing[`s${stepNo}`] = p.timing[`s${stepNo}`] || {});
+  return (step[service] = step[service] || { ms: 0, calls: 0 });
+}
+async function timed(service, fn) {
+  const p = project, stepNo = activeStep;
+  const t0 = performance.now();
+  try {
+    return await fn();
+  } finally {
+    if (stepNo != null && p === project) {
+      const e = timingEntry(stepNo, service);
+      e.ms += performance.now() - t0;
+      e.calls += 1;
+    }
+  }
+}
+function resetTiming(fromStep, keep) {
+  const p = project;
+  p.timing = p.timing || {};
+  for (let n = fromStep; n <= 5; n++) {
+    if (n === fromStep && keep) {
+      const kept = {};
+      for (const k of keep) if (p.timing[`s${n}`]?.[k]) kept[k] = p.timing[`s${n}`][k];
+      p.timing[`s${n}`] = kept;
+    } else delete p.timing[`s${n}`];
+  }
+}
+const stepMs = (p, n) => Object.values(p.timing?.[`s${n}`] || {}).reduce((a, e) => a + e.ms, 0);
+function serviceTotals(p) {
+  const out = {};
+  for (const step of Object.values(p.timing || {})) {
+    for (const [svcName, e] of Object.entries(step)) {
+      const o = (out[svcName] = out[svcName] || { ms: 0, calls: 0, model: 0 });
+      o.ms += e.ms; o.calls += e.calls; o.model += e.model || 0;
+    }
+  }
+  return out;
+}
+function fmtDur(ms) {
+  const s = ms / 1000;
+  if (s < 60) return `${s.toFixed(s < 10 ? 1 : 0)}s`;
+  return fmtTime(s);
+}
+
 // ── Persistence ──────────────────────────────────────────────────────────────
 let saveTimer = null;
 function saveState() {
@@ -439,7 +512,7 @@ function flushState() {
   clearTimeout(saveTimer);
   if (project && !projects.includes(project) && project.jobId) projects.push(project);
   chrome.storage.local.set({
-    lang: currentLang, host, ports, panelMode,
+    lang: currentLang, host, ports, apiKey, panelMode,
     projects, currentId: project?.id ?? null,
   }).catch((err) => console.error('[saveState] failed:', err));
 }
@@ -500,18 +573,18 @@ function renderStatus() {
     statusText.textContent = t('status-loading');
   } else {
     statusDot.classList.add('offline');
-    statusText.textContent = t('status-partial', { list: notReady.map((n) => t(`svc-${n}`)).join(t('list-sep')) });
+    statusText.textContent = t('status-partial', { list: notReady.map((n) => (n === 'llm' && llmAuthFailed ? t('svc-llm-key') : t(`svc-${n}`))).join(t('list-sep')) });
     startBackendBtn.style.display = 'inline-flex';
   }
 }
 
-async function probe(url, accept) {
+async function probe(url, accept, headers) {
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 3000);
-    const res = await fetch(url, { signal: ctrl.signal });
+    const res = await fetch(url, { signal: ctrl.signal, headers });
     clearTimeout(timer);
-    if (!res.ok) return { ok: false };
+    if (!res.ok) return { ok: false, status: res.status };
     return accept(await res.json().catch(() => ({})));
   } catch (_) {
     return { ok: false };
@@ -523,6 +596,7 @@ async function checkServices() {
   if (!host) {
     svc = { asr: false, llm: false, tts: false, vt: false };
     svcLoading = { asr: false, tts: false };
+    llmAuthFailed = false;
     renderStatus(); updateSteps();
     return;
   }
@@ -530,9 +604,10 @@ async function checkServices() {
     probe(`${svcUrl('asr')}/health`, modelHealth),
     probe(`${svcUrl('tts')}/health`, modelHealth),
     probe(`${svcUrl('vt')}/health`, (d) => ({ ok: d.status === 'ok' })),
-    probe(`${llmBase()}/models`, (d) => ({ ok: Array.isArray(d.data) && d.data.length > 0, model: d.data?.[0]?.id })),
+    probe(`${llmBase()}/models`, (d) => ({ ok: Array.isArray(d.data) && d.data.length > 0, model: d.data?.[0]?.id }), llmHeaders()),
   ]);
   svc = { asr: !!asr.ok, tts: !!tts.ok, vt: !!vt.ok, llm: !!llm.ok };
+  llmAuthFailed = llm.status === 401 || llm.status === 403;
   svcLoading = { asr: !!asr.loading, tts: !!tts.loading };
   if (llm.model) llmModel = llm.model;
   renderStatus();
@@ -557,10 +632,14 @@ async function ensureServerPermissions() {
 }
 function renderServerInputs() {
   hostInput.value = host;
+  apiKeyInput.value = apiKey;
+  keyToggle.classList.toggle('has-key', !!apiKey);
   for (const n of SVC_ORDER) portInputs[n].value = ports[n];
 }
 async function onServerChange() {
   host = parseHost(hostInput.value);
+  apiKey = apiKeyInput.value.trim();
+  keyToggle.classList.toggle('has-key', !!apiKey);
   for (const n of SVC_ORDER) {
     const v = portInputs[n].value.replace(/\D/g, '');
     ports[n] = v || DEFAULT_PORTS[n];
@@ -571,13 +650,23 @@ async function onServerChange() {
   await ensureServerPermissions();
   checkServices();
 }
-[hostInput, ...Object.values(portInputs)].forEach((el) => el.addEventListener('change', onServerChange));
+[hostInput, apiKeyInput, ...Object.values(portInputs)].forEach((el) => el.addEventListener('change', onServerChange));
 startBackendBtn.addEventListener('click', () => { statusText.textContent = t('status-checking'); checkServices(); });
 serverGearBtn.addEventListener('click', () => {
   const open = serverPop.classList.toggle('open');
   serverGearBtn.classList.toggle('open', open);
   serverGearBtn.setAttribute('aria-expanded', String(open));
-  if (open) setTimeout(() => hostInput.focus(), 120);
+  if (open && llmAuthFailed && !apiKey) setKeyRow(true);   // the LLM asked for a key: show the box
+  if (open) setTimeout(() => (keyRow.hidden ? hostInput : apiKeyInput).focus(), 120);
+});
+
+function setKeyRow(show) {
+  keyRow.hidden = !show;
+  keyToggle.setAttribute('aria-expanded', String(show));
+}
+keyToggle.addEventListener('click', () => {
+  setKeyRow(keyRow.hidden);
+  if (!keyRow.hidden) apiKeyInput.focus();
 });
 
 // ── Step cards ───────────────────────────────────────────────────────────────
@@ -619,13 +708,14 @@ function updateSteps() {
   // summaries
   const parts1 = [p.name && (p.name.length > 22 ? p.name.slice(0, 20) + '…' : p.name)].filter(Boolean);
   steps[0].summary.textContent = parts1.join(' · ');
-  steps[1].summary.textContent = p.asrDone ? t('s-segments', { n: p.segments.length }) : '';
-  steps[2].summary.textContent = p.translated ? t('s-segments', { n: countTexts(p, 'tgt') }) : '';
+  const dur = (n) => (stepMs(p, n) > 0 ? ` · ${fmtDur(stepMs(p, n))}` : '');
+  steps[1].summary.textContent = p.asrDone ? t('s-segments', { n: p.segments.length }) + dur(2) : '';
+  steps[2].summary.textContent = p.translated ? t('s-segments', { n: countTexts(p, 'tgt') }) + dur(3) : '';
   const refNo = p.refMode === 'segment' && p.refSegIdx != null ? p.segments.findIndex((s) => s.i === p.refSegIdx) + 1 : 0;
   steps[3].summary.textContent = p.dubbed
-    ? t('s-dubbed', { n: p.segments.filter((s) => s.clip).length }) + (refNo ? t('s-ref', { n: refNo }) : '')
+    ? t('s-dubbed', { n: p.segments.filter((s) => s.clip).length }) + (refNo ? t('s-ref', { n: refNo }) : '') + dur(4)
     : '';
-  steps[4].summary.textContent = p.rendered ? t('s-video') : '';
+  steps[4].summary.textContent = p.rendered ? t('s-video') + dur(5) : '';
 
   // missing hints
   const m2 = [];
@@ -635,7 +725,7 @@ function updateSteps() {
   setMissing(2, m2, 'ready-asr');
   const m3 = [];
   if (!st.s2) m3.push(t('m-asr'));
-  if (!svc.llm) m3.push(t('m-svc-llm'));
+  if (!svc.llm) m3.push(t(llmAuthFailed ? 'm-llm-key' : 'm-svc-llm'));
   setMissing(3, m3, 'ready-translate');
   const m4 = [];
   if (!st.s3) m4.push(t('m-translate'));
@@ -698,6 +788,7 @@ async function runStep(kind, stepNo, fn) {
   if (busy) return 'failed';
   let result = 'ok';
   busy = kind;
+  activeStep = stepNo;
   abortCtl = new AbortController();
   const started = Date.now();
   hideMsg(stepNo);
@@ -713,6 +804,7 @@ async function runStep(kind, stepNo, fn) {
   } finally {
     project.elapsedMs = (project.elapsedMs || 0) + (Date.now() - started);
     busy = null;
+    activeStep = null;
     abortCtl = null;
     stopBtns[kind] && (stopBtns[kind].hidden = true);
     hideProgress(stepNo);
@@ -793,15 +885,20 @@ function invalidateFrom(stageName) {
   if (stageName === 'asr') {
     p.segments.forEach((s) => { s.src = null; s.raw = null; s.cleaned = false; });
     p.asrDone = false;
+    resetTiming(2, ['vt']);   // the upload and cutting are kept; recognition is redone
+    if (p.timing.s2) delete p.timing.s2.asr;
   }
   if (['asr', 'translate'].includes(stageName)) {
     p.segments.forEach((s) => { s.tgt = ''; });
     p.translated = false;
+    resetTiming(3);
   }
   if (['asr', 'translate', 'dub'].includes(stageName)) {
     p.segments.forEach((s) => { s.clip = false; });
     p.dubbed = false;
+    resetTiming(4);
   }
+  resetTiming(5);
   p.rendered = false;
   p.outputs = [];
 }
@@ -901,10 +998,10 @@ function doAsr() {
     if (!p.jobId) {
       if (!pendingFile) throw new Error(t('err-job-gone'));
       showProgress(2, 0, t('p-upload', { pct: 0 }));
-      const info = await uploadVideo(pendingFile, signal, (f) => {
+      const info = await timed('vt', () => uploadVideo(pendingFile, signal, (f) => {
         showProgress(2, f, t('p-upload', { pct: Math.round(f * 100) }));
         if (f >= 1) showProgress(2, null, t('p-prepare'));
-      });
+      }));
       p.jobId = info.job_id;
       p.duration = info.duration;
       p.hasVideo = info.has_video;
@@ -913,7 +1010,7 @@ function doAsr() {
     }
     if (!p.segments.length) {
       showProgress(2, null, t('p-prepare'));
-      const res = await vtJson('POST', `/jobs/${p.jobId}/segment`, {}, signal);
+      const res = await timed('vt', () => vtJson('POST', `/jobs/${p.jobId}/segment`, {}, signal));
       if (!res.segments.length) throw new Error(t('err-no-segments'));
       p.segments = res.segments.map((s) => ({ i: s.i, start: s.start, end: s.end, src: null, raw: null, tgt: '', clip: false, cleaned: false }));
       flushState();
@@ -923,11 +1020,13 @@ function doAsr() {
     for (let k = 0; k < todo.length; k++) {
       const seg = todo[k];
       showProgress(2, k / todo.length, t('p-asr', { n: k + 1, total: todo.length }));
-      const wav = await (await fetch(vtUrl(`/jobs/${p.jobId}/segments/${seg.i}.wav`), { signal })).blob();
-      const r = await jfetch(`${svcUrl('asr')}/transcribe`, {
+      const wav = await timed('vt', async () => (await fetch(vtUrl(`/jobs/${p.jobId}/segments/${seg.i}.wav`), { signal })).blob());
+      const audioB64 = await blobToBase64(wav);
+      const r = await timed('asr', () => jfetch(`${svcUrl('asr')}/transcribe`, {
         method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ audio_base64: await blobToBase64(wav), filename: 'segment.wav', language: p.srcLang || 'auto', script }),
-      });
+        body: JSON.stringify({ audio_base64: audioB64, filename: 'segment.wav', language: p.srcLang || 'auto', script }),
+      }));
+      if (Number.isFinite(r.elapsed_sec)) timingEntry(2, 'asr').model = (timingEntry(2, 'asr').model || 0) + r.elapsed_sec * 1000;
       seg.src = (r.text || '').trim();
       seg.raw = seg.src;
       if (k % 5 === 4) saveState();
@@ -940,19 +1039,27 @@ function doAsr() {
 
 // ── Step 3: correct + translate (LLM) ────────────────────────────────────────
 async function refreshLlmModel() {
-  const d = await jfetch(`${llmBase()}/models`);
+  const d = await jfetch(`${llmBase()}/models`, { headers: llmHeaders() });
   llmModel = d.data?.[0]?.id;
   if (!llmModel) throw new Error('The LLM service lists no model.');
 }
 async function llmChat(messages, signal) {
-  if (!llmModel) await refreshLlmModel();
-  const data = await jfetch(`${llmBase()}/chat/completions`, {
-    method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
+  try {
+    if (!llmModel) await refreshLlmModel();
+    return await llmChatRaw(messages, signal);
+  } catch (err) {
+    if (err.status === 401 || err.status === 403) throw new Error(t('err-llm-key'));
+    throw err;
+  }
+}
+async function llmChatRaw(messages, signal) {
+  const data = await timed('llm', () => jfetch(`${llmBase()}/chat/completions`, {
+    method: 'POST', signal, headers: llmHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({
       model: llmModel, messages, temperature: 0.2, max_tokens: 4096, stream: false,
       chat_template_kwargs: { enable_thinking: false },
     }),
-  });
+  }));
   let text = data.choices?.[0]?.message?.content || '';
   text = text.replace(/<think>[\s\S]*?<\/think>/g, '').replace(/^[\s\S]*<\/think>/, '').trim();
   return text;
@@ -1148,7 +1255,7 @@ function doDub() {
       refB64 = p.refAudio.base64;
       refText = p.refTextUp.trim();
     } else {
-      const wav = await (await fetch(vtUrl(`/jobs/${p.jobId}/segments/${p.refSegIdx}.wav`), { signal })).blob();
+      const wav = await timed('vt', async () => (await fetch(vtUrl(`/jobs/${p.jobId}/segments/${p.refSegIdx}.wav`), { signal })).blob());
       refB64 = await blobToBase64(wav);
       refText = p.refTextSeg.trim();
     }
@@ -1158,11 +1265,11 @@ function doDub() {
     for (let k = 0; k < todo.length; k++) {
       const seg = todo[k];
       showProgress(4, (doneBefore + k) / total, t('p-dub', { n: doneBefore + k + 1, total }));
-      const r = await jfetch(`${svcUrl('tts')}/synthesize`, {
+      const r = await timed('tts', () => jfetch(`${svcUrl('tts')}/synthesize`, {
         method: 'POST', signal, headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ audio_base64: refB64, reference_text: refText, text: seg.tgt.trim(), language: ttsLang(p.tgtLang) }),
-      });
-      const put = await fetch(vtUrl(`/jobs/${p.jobId}/clips/${seg.i}`), { method: 'PUT', signal, headers: { 'Content-Type': 'audio/wav' }, body: base64ToBlob(r.audio_base64) });
+      }));
+      const put = await timed('vt', () => fetch(vtUrl(`/jobs/${p.jobId}/clips/${seg.i}`), { method: 'PUT', signal, headers: { 'Content-Type': 'audio/wav' }, body: base64ToBlob(r.audio_base64) }));
       if (!put.ok) throw new Error((await put.json().catch(() => ({}))).error || `HTTP ${put.status}`);
       seg.clip = true;
       refreshSegRow(seg);
@@ -1184,8 +1291,10 @@ function doRender() {
   return runStep('render', 5, async (signal) => {
     p.rendered = false;
     p.outputs = [];
+    resetTiming(5);
     renderResult();
     showProgress(5, 0, t('p-render', { pct: 0 }));
+    await timed('vt', async () => {
     try {
       await vtJson('POST', `/jobs/${p.jobId}/render`, {
       segments: p.segments.map((s) => ({ i: s.i, start: s.start, end: s.end, text: s.tgt || '' })),
@@ -1204,6 +1313,7 @@ function doRender() {
       if (st.state === 'error') throw new Error(st.message || 'Render failed');
       if (st.state === 'done') { p.outputs = st.outputs || []; break; }
     }
+    });
     p.rendered = true;
   });
 }
@@ -1246,10 +1356,32 @@ async function runAll() {
 autoBtn.addEventListener('click', runAll);
 optPause.addEventListener('change', () => { project.pause = optPause.checked; saveState(); });
 
+function renderTiming() {
+  const p = project;
+  const box = $('timingBox');
+  const totals = serviceTotals(p);
+  const names = ['asr', 'llm', 'tts', 'vt'].filter((n) => totals[n]);
+  box.hidden = !(p.rendered && names.length);
+  if (box.hidden) return;
+  const sum = names.reduce((a, n) => a + totals[n].ms, 0);
+  const rows = names.map((n) => {
+    const o = totals[n];
+    const model = n === 'asr' && o.model ? ` <span class="timing-sub">${escapeHtml(t('timing-model', { t: fmtDur(o.model) }))}</span>` : '';
+    return `<tr><td>${escapeHtml(t(`svc-${n}`))}</td><td>${o.calls}</td><td>${fmtDur(o.ms)}${model}</td></tr>`;
+  }).join('');
+  box.innerHTML = `<div class="timing-title">${escapeHtml(t('timing-title'))}</div>
+    <table><thead><tr><th>${escapeHtml(t('timing-service'))}</th><th>${escapeHtml(t('timing-calls'))}</th><th>${escapeHtml(t('timing-time'))}</th></tr></thead>
+    <tbody>${rows}</tbody>
+    <tfoot><tr><td colspan="2">${escapeHtml(t('timing-total'))}</td><td>${fmtDur(sum)}</td></tr>
+    <tr><td colspan="2">${escapeHtml(t('timing-wall'))}</td><td>${fmtDur(p.elapsedMs || 0)}</td></tr></tfoot></table>
+    <div class="timing-note">${escapeHtml(t('timing-note'))}</div>`;
+}
+
 function renderResult() {
   const p = project;
   const show = p.rendered && p.outputs.length > 0 && p.jobId;
   resultBox.hidden = !show;
+  renderTiming();
   if (!show) { resultVideo.removeAttribute('src'); resultAudio.removeAttribute('src'); resultActions.innerHTML = ''; return; }
   const dl = (name) => vtUrl(`/jobs/${p.jobId}/download/${name}`);
   const hasMp4 = p.outputs.includes('output.mp4');
@@ -1302,6 +1434,7 @@ function renderHistory() {
         <span><b>${t('h-steps', { n: stepsDone(p) })}</b></span>
         ${p.duration ? `<span>${fmtTime(p.duration)}</span>` : ''}
         ${p.size ? `<span>${fmtSize(p.size)}</span>` : ''}
+        ${p.elapsedMs ? `<span title="${escapeHtml(t('timing-wall'))}">⏱ ${fmtDur(p.elapsedMs)}</span>` : ''}
         <span>${new Date(p.created).toLocaleString()}</span>
         ${p.rendered ? `<span>${escapeHtml(t('h-done'))}</span>` : ''}
       </div>`;
@@ -1547,10 +1680,11 @@ panelModeBtn?.addEventListener('click', () => togglePanelMode());
 // ── Init ──────────────────────────────────────────────────────────────────────
 async function init() {
   const stored = await chrome.storage.local.get([
-    'lang', 'host', 'ports', 'panelMode', 'projects', 'currentId',
+    'lang', 'host', 'ports', 'apiKey', 'panelMode', 'projects', 'currentId',
   ]).catch(() => ({}));
 
   host = stored.host || '';
+  apiKey = typeof stored.apiKey === 'string' ? stored.apiKey : '';
   ports = { ...DEFAULT_PORTS, ...(stored.ports || {}) };
   renderServerInputs();
 
